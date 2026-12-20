@@ -44,7 +44,15 @@
   nixpkgs.config.allowUnfree = true;
 
   nix.settings = {
+    # Stock Nix ships these off (Determinate enables them on the Mac); the
+    # whole repo is a flake, so plain `nix flake …` needs them.
+    experimental-features = [
+      "nix-command"
+      "flakes"
+    ];
     extra-substituters = [ "https://claude-code.cachix.org" ];
-    extra-trusted-public-keys = [ "claude-code.cachix.org-1:YeXf2aNu7UTX8Vwrze0za1WEDS+4DuI2kVeWEE4fsRk=" ];
+    extra-trusted-public-keys = [
+      "claude-code.cachix.org-1:YeXf2aNu7UTX8Vwrze0za1WEDS+4DuI2kVeWEE4fsRk="
+    ];
   };
 }
