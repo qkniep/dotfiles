@@ -14,6 +14,18 @@
   vars,
   ...
 }:
+let
+  cleanTargets = pkgs.writeShellApplication {
+    name = "clean-targets";
+    runtimeInputs = with pkgs; [
+      coreutils
+      findutils
+      gawk
+      git
+    ];
+    text = builtins.readFile ../../configs/cargo/clean-targets.sh;
+  };
+in
 {
   imports = [
     inputs.nixos-wsl.nixosModules.default
@@ -39,8 +51,33 @@
   home-manager.useUserPackages = true;
   home-manager.backupFileExtension = "hm-bak";
   home-manager.extraSpecialArgs = { inherit inputs vars; };
-  home-manager.users.${vars.username}.imports = [
-    ../../home
-    ../../home/profiles/server.nix
-  ];
+  home-manager.users.${vars.username} = {
+    imports = [
+      ../../home
+      ../../home/profiles/server.nix
+    ];
+
+    home.packages = [ cleanTargets ];
+
+    # Cargo's build output grows until C:, which holds WSL's disk, is full. Only
+    # lists what it would delete (`journalctl --user -u clean-targets`) until
+    # ExecStart gets `--delete`.
+    systemd.user.services.clean-targets = {
+      Unit.Description = "Delete cargo build output that nothing used for days";
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${lib.getExe cleanTargets} --warn-below 100 %h/oss %h/projects %h/firn %h/alpenglow";
+        Nice = 19;
+        IOSchedulingClass = "idle";
+      };
+    };
+    systemd.user.timers.clean-targets = {
+      Unit.Description = "Run clean-targets daily";
+      Timer = {
+        OnCalendar = "daily";
+        Persistent = true; # WSL is often off at midnight
+      };
+      Install.WantedBy = [ "timers.target" ];
+    };
+  };
 }
